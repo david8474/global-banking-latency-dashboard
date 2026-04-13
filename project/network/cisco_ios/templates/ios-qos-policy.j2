@@ -1,0 +1,60 @@
+!
+! Cisco IOS QoS Policy Configuration
+! Device: {{ item.name }}
+! Policy: {{ qos_policy.name }}
+! Generated: {{ ansible_date_time.iso8601 }}
+! Purpose: Prioritize critical banking application traffic
+!
+! Class-maps for traffic classification
+{% for qos_class in qos_policy.classes %}
+class-map match-any {{ qos_class.name }}
+ description {{ qos_class.name }} traffic classification
+ match dscp {{ qos_class.dscp }}
+!
+{% endfor %}
+!
+! Policy-map for QoS enforcement
+policy-map {{ qos_policy.name }}
+ description Bank application traffic prioritization
+!
+{% for qos_class in qos_policy.classes %}
+{% if qos_class.priority == 'high' %}
+ class {{ qos_class.name }}
+  priority percent {{ qos_class.bandwidth_percent }}
+  set dscp {{ qos_class.dscp }}
+!
+{% elif qos_class.priority == 'medium' %}
+ class {{ qos_class.name }}
+  bandwidth percent {{ qos_class.bandwidth_percent }}
+  set dscp {{ qos_class.dscp }}
+  random-detect dscp-based
+!
+{% else %}
+ class {{ qos_class.name }}
+  bandwidth percent {{ qos_class.bandwidth_percent }}
+  set dscp {{ qos_class.dscp }}
+  random-detect
+!
+{% endif %}
+{% endfor %}
+!
+ class class-default
+  bandwidth percent 5
+  random-detect
+  set dscp default
+!
+! Apply policy to interfaces
+{% for interface in item.interfaces %}
+{% if 'WAN' in interface.description %}
+interface {{ interface.name }}
+ description {{ interface.description }} - QoS Enabled
+ service-policy output {{ qos_policy.name }}
+!
+{% endif %}
+{% endfor %}
+!
+! QoS Monitoring
+! Use: show policy-map interface <interface>
+! Use: show class-map
+!
+end

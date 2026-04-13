@@ -1,0 +1,108 @@
+!
+! Cisco IOS Routing Policy Configuration
+! Device: {{ item.name }}
+! Generated: {{ ansible_date_time.iso8601 }}
+! Purpose: Control routing behavior and traffic engineering
+!
+! Access Lists for Route Filtering
+ip access-list standard BANK_INTERNAL_NETWORKS
+ remark Permit internal bank networks only
+ permit 10.100.0.0 0.0.255.255
+ permit 10.200.0.0 0.0.255.255
+ deny any log
+!
+ip access-list extended CRITICAL_APP_TRAFFIC
+ remark Match critical banking application traffic
+ permit tcp any eq 443 10.100.0.0 0.0.255.255
+ permit tcp any eq 8443 10.100.0.0 0.0.255.255
+ permit tcp any 10.100.0.0 0.0.255.255 eq 443
+ permit tcp any 10.100.0.0 0.0.255.255 eq 8443
+!
+! Prefix Lists for Route Advertisement Control
+ip prefix-list INTERNAL_PREFIXES seq 10 permit 10.100.0.0/16
+ip prefix-list INTERNAL_PREFIXES seq 20 permit 10.200.0.0/16
+ip prefix-list INTERNAL_PREFIXES seq 100 deny 0.0.0.0/0 le 32
+!
+ip prefix-list DEFAULT_ROUTE seq 10 permit 0.0.0.0/0
+!
+! Route Maps for Policy-Based Routing
+route-map PBR_LATENCY_OPTIMIZATION permit 10
+ description Route critical traffic via low-latency path
+ match ip address CRITICAL_APP_TRAFFIC
+ set ip next-hop 10.100.1.254
+ set ip precedence critical
+!
+route-map PBR_LATENCY_OPTIMIZATION permit 20
+ description Route remaining traffic via standard path
+ set ip next-hop 10.100.2.254
+!
+! Route Maps for Route Redistribution
+route-map REDISTRIBUTE_CONNECTED permit 10
+ description Redistribute connected routes
+ match ip address prefix-list INTERNAL_PREFIXES
+ set metric 100
+ set tag 100
+!
+route-map FILTER_INBOUND permit 10
+ description Accept only internal prefixes inbound
+ match ip address prefix-list INTERNAL_PREFIXES
+!
+route-map FILTER_INBOUND deny 100
+ description Deny everything else
+!
+route-map FILTER_OUTBOUND permit 10
+ description Advertise internal prefixes outbound
+ match ip address prefix-list INTERNAL_PREFIXES
+ set metric 200
+!
+route-map FILTER_OUTBOUND deny 100
+ description Deny everything else
+!
+! Apply Policy-Based Routing to interfaces
+{% for interface in item.interfaces %}
+{% if 'LAN' in interface.description %}
+interface {{ interface.name }}
+ description {{ interface.description }} - PBR Enabled
+ ip policy route-map PBR_LATENCY_OPTIMIZATION
+!
+{% endif %}
+{% endfor %}
+!
+! Static Routes with tracking
+! Primary path
+ip route 0.0.0.0 0.0.0.0 10.100.1.254 10 track 1 name PRIMARY_WAN
+!
+! Backup path (higher metric)
+ip route 0.0.0.0 0.0.0.0 10.100.2.254 20 track 2 name BACKUP_WAN
+!
+! IP SLA for path monitoring
+ip sla 1
+ icmp-echo 10.100.1.254 source-ip {{ item.ip }}
+ threshold 100
+ timeout 1000
+ frequency 5
+!
+ip sla schedule 1 life forever start-time now
+!
+ip sla 2
+ icmp-echo 10.100.2.254 source-ip {{ item.ip }}
+ threshold 100
+ timeout 1000
+ frequency 5
+!
+ip sla schedule 2 life forever start-time now
+!
+! Track objects
+track 1 ip sla 1 reachability
+ delay down 10 up 5
+!
+track 2 ip sla 2 reachability
+ delay down 10 up 5
+!
+! Monitoring commands:
+! show ip policy
+! show route-map
+! show ip sla statistics
+! show track
+!
+end

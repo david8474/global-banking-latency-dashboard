@@ -1,0 +1,39 @@
+---
+- name: Find all rendered configurations
+  find:
+    paths: "{{ network_rendered_dir }}"
+    patterns: "*.cfg"
+  register: config_files
+
+- name: Simulate configuration deployment (MOCK MODE)
+  debug:
+    msg: |
+      ================================================
+      MOCK DEPLOYMENT
+      ================================================
+      Device: {{ item.path | basename | regex_replace('-.*', '') }}
+      Config: {{ item.path | basename }}
+      Size: {{ item.size }} bytes
+      Action: Would push to device via SSH
+      Method: ansible.netcommon.cli_config
+      ================================================
+  loop: "{{ config_files.files }}"
+
+- name: Generate deployment simulation report
+  set_fact:
+    mock_deployment:
+      mode: "mock"
+      total_devices: "{{ config_files.matched }}"
+      configs_deployed: "{{ config_files.files | map(attribute='path') | map('basename') | list }}"
+      status: "simulated"
+      note: "No actual device changes made. Running in mock mode."
+
+- name: Display mock deployment summary
+  debug:
+    var: mock_deployment
+
+- name: Save mock deployment details
+  copy:
+    content: "{{ mock_deployment | to_nice_json }}"
+    dest: "{{ artifacts_dir }}/mock_deployment.json"
+  when: artifacts_dir is defined

@@ -1,0 +1,75 @@
+---
+- name: Deploy Bank Latency Platform Infrastructure
+  hosts: localhost
+  gather_facts: yes
+
+  vars:
+    deployment_timestamp: "{{ ansible_date_time.iso8601 }}"
+
+  tasks:
+    - name: Display deployment banner
+      debug:
+        msg: |
+          ================================================
+          Bank Latency Platform Deployment
+          Environment: {{ environment }}
+          Timestamp: {{ deployment_timestamp }}
+          Mode: {{ deploy_mode }}
+          ================================================
+
+    - name: Create artifacts directory
+      file:
+        path: "{{ artifacts_dir }}"
+        state: directory
+        mode: '0755'
+
+    - name: Check for change request
+      stat:
+        path: "{{ artifacts_dir }}/change_request.json"
+      register: change_request_stat
+
+    - name: Load change request if exists
+      include_vars:
+        file: "{{ artifacts_dir }}/change_request.json"
+        name: change_request
+      when: change_request_stat.stat.exists
+
+    - name: Display change request details
+      debug:
+        var: change_request
+      when: change_request_stat.stat.exists
+
+    - name: Apply Terraform infrastructure
+      include_role:
+        name: terraform_apply
+      when: terraform_apply | bool
+
+    - name: Render network configurations
+      include_role:
+        name: network_render
+
+    - name: Deploy network configurations
+      include_role:
+        name: network_deploy_mock
+
+    - name: Run validation checks
+      include_role:
+        name: validate
+
+    - name: Generate deployment report
+      template:
+        src: templates/deploy_report.json.j2
+        dest: "{{ artifacts_dir }}/deploy_report.json"
+      vars:
+        deployment_status: success
+        deployment_time: "{{ deployment_timestamp }}"
+
+    - name: Display deployment summary
+      debug:
+        msg: |
+          ================================================
+          Deployment Complete
+          Status: SUCCESS
+          Report: {{ artifacts_dir }}/deploy_report.json
+          Rendered Configs: {{ network_rendered_dir }}
+          ================================================

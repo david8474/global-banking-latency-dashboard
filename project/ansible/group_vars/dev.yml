@@ -1,0 +1,9 @@
+---
+deploy_mode: mock
+validation_enabled: true
+backup_configs: true
+
+terraform_apply: true
+terraform_plan_only: false
+
+latency_threshold_p95: 200

@@ -1,0 +1,25 @@
+{
+  "name": "bank-latency-stability-platform",
+  "version": "1.0.0",
+  "description": "Enterprise DevOps platform for latency monitoring and network automation",
+  "scripts": {
+    "dev": "cd dashboard && npm run dev",
+    "start": "cd dashboard && npm run dev",
+    "build": "cd dashboard && npm run build",
+    "test": "bash scripts/smoke_test.sh",
+    "preflight": "bash scripts/preflight.sh"
+  },
+  "keywords": [
+    "devops",
+    "terraform",
+    "ansible",
+    "airflow",
+    "network-automation",
+    "cisco",
+    "infrastructure"
+  ],
+  "author": "DevOps Team",
+  "license": "MIT",
+  "devDependencies": {},
+  "dependencies": {}
+}

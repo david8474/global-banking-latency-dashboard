@@ -1,0 +1,58 @@
+---
+- name: Create rendered directory
+  file:
+    path: "{{ network_rendered_dir }}"
+    state: directory
+    mode: '0755'
+
+- name: Create backup directory
+  file:
+    path: "{{ network_rendered_dir }}/.backup"
+    state: directory
+    mode: '0755'
+
+- name: Backup existing configs
+  shell: |
+    if [ -n "$(ls -A {{ network_rendered_dir }}/*.cfg 2>/dev/null)" ]; then
+      cp {{ network_rendered_dir }}/*.cfg {{ network_rendered_dir }}/.backup/ 2>/dev/null || true
+      echo "Backed up existing configs"
+    else
+      echo "No existing configs to backup"
+    fi
+  args:
+    executable: /bin/bash
+  register: backup_result
+  changed_when: "'Backed up' in backup_result.stdout"
+
+- name: Render edge baseline configuration
+  template:
+    src: "{{ network_templates_dir }}/ios-edge-baseline.j2"
+    dest: "{{ network_rendered_dir }}/{{ item.name }}-baseline.cfg"
+    mode: '0644'
+  loop: "{{ cisco_devices }}"
+  when: item.type == 'edge'
+
+- name: Render QoS policy configuration
+  template:
+    src: "{{ network_templates_dir }}/ios-qos-policy.j2"
+    dest: "{{ network_rendered_dir }}/{{ item.name }}-qos.cfg"
+    mode: '0644'
+  loop: "{{ cisco_devices }}"
+
+- name: Render route policy configuration
+  template:
+    src: "{{ network_templates_dir }}/ios-route-policy.j2"
+    dest: "{{ network_rendered_dir }}/{{ item.name }}-routing.cfg"
+    mode: '0644'
+  loop: "{{ cisco_devices }}"
+  when: item.type == 'edge'
+
+- name: List rendered configurations
+  find:
+    paths: "{{ network_rendered_dir }}"
+    patterns: "*.cfg"
+  register: rendered_configs
+
+- name: Display rendered files
+  debug:
+    msg: "Rendered {{ rendered_configs.matched }} configuration files"

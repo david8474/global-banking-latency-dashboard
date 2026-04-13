@@ -1,0 +1,73 @@
+---
+- name: Rollback Bank Latency Platform Infrastructure
+  hosts: localhost
+  gather_facts: yes
+
+  vars:
+    rollback_timestamp: "{{ ansible_date_time.iso8601 }}"
+
+  tasks:
+    - name: Display rollback banner
+      debug:
+        msg: |
+          ================================================
+          ROLLBACK INITIATED
+          Environment: {{ environment }}
+          Timestamp: {{ rollback_timestamp }}
+          ================================================
+
+    - name: Check for backup configurations
+      find:
+        paths: "{{ network_rendered_dir }}/.backup"
+        patterns: "*.cfg"
+      register: backup_files
+
+    - name: Fail if no backups found
+      fail:
+        msg: "No backup configurations found in {{ network_rendered_dir }}/.backup"
+      when: backup_files.matched == 0
+
+    - name: Display backup files
+      debug:
+        msg: "Found {{ backup_files.matched }} backup files"
+
+    - name: Restore configurations from backup
+      copy:
+        src: "{{ item.path }}"
+        dest: "{{ network_rendered_dir }}/{{ item.path | basename }}"
+        mode: '0644'
+      loop: "{{ backup_files.files }}"
+      register: restore_result
+
+    - name: Deploy restored configurations (mock)
+      debug:
+        msg: |
+          Would deploy to device: {{ item.path | basename | regex_replace('.cfg$', '') }}
+          Config file: {{ item.dest }}
+      loop: "{{ restore_result.results }}"
+
+    - name: Run validation on restored configs
+      include_role:
+        name: validate
+
+    - name: Generate rollback report
+      copy:
+        content: |
+          {
+            "rollback_timestamp": "{{ rollback_timestamp }}",
+            "environment": "{{ environment }}",
+            "backup_files_restored": {{ backup_files.matched }},
+            "status": "success",
+            "validation": "passed"
+          }
+        dest: "{{ artifacts_dir }}/rollback_report.json"
+
+    - name: Display rollback summary
+      debug:
+        msg: |
+          ================================================
+          ROLLBACK COMPLETE
+          Files Restored: {{ backup_files.matched }}
+          Status: SUCCESS
+          Report: {{ artifacts_dir }}/rollback_report.json
+          ================================================

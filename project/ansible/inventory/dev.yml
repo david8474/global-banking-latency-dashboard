@@ -1,0 +1,75 @@
+all:
+  hosts:
+    localhost:
+      ansible_connection: local
+      ansible_python_interpreter: /usr/bin/python3
+
+  vars:
+    environment: dev
+    project_name: bank-latency-platform
+    terraform_dir: "{{ playbook_dir }}/../terraform"
+    artifacts_dir: "{{ playbook_dir }}/../artifacts"
+    network_templates_dir: "{{ playbook_dir }}/../network/cisco_ios/templates"
+    network_rendered_dir: "{{ playbook_dir }}/../network/cisco_ios/rendered"
+
+    aws_region: us-east-1
+    vpc_cidr: "10.100.0.0/16"
+
+    cisco_devices:
+      - name: EDGE_ROUTER_01
+        type: edge
+        ip: 10.100.1.10
+        interfaces:
+          - name: GigabitEthernet0/0/0
+            description: WAN_UPLINK_PRIMARY
+            ip: 10.100.1.1
+            mask: 255.255.255.252
+          - name: GigabitEthernet0/0/1
+            description: LAN_CORE
+            ip: 10.100.10.1
+            mask: 255.255.255.0
+
+      - name: EDGE_ROUTER_02
+        type: edge
+        ip: 10.100.2.10
+        interfaces:
+          - name: GigabitEthernet0/0/0
+            description: WAN_UPLINK_SECONDARY
+            ip: 10.100.2.1
+            mask: 255.255.255.252
+          - name: GigabitEthernet0/0/1
+            description: LAN_BACKUP
+            ip: 10.100.20.1
+            mask: 255.255.255.0
+
+    qos_policy:
+      name: BANK_QOS_POLICY
+      classes:
+        - name: VOICE
+          priority: high
+          bandwidth_percent: 30
+          dscp: ef
+        - name: VIDEO
+          priority: medium
+          bandwidth_percent: 25
+          dscp: af41
+        - name: CRITICAL_DATA
+          priority: medium
+          bandwidth_percent: 25
+          dscp: af31
+        - name: BEST_EFFORT
+          priority: low
+          bandwidth_percent: 20
+          dscp: default
+
+    ntp_servers:
+      - 10.100.255.1
+      - 10.100.255.2
+
+    syslog_servers:
+      - 10.100.255.10
+      - 10.100.255.11
+
+    snmp_community: REPLACE_ME_SNMP_COMMUNITY
+    snmp_location: "BANK_DC_PRIMARY"
+    snmp_contact: "netops@bank.example.com"

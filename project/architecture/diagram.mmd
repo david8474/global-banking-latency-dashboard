@@ -1,0 +1,90 @@
+graph TB
+    subgraph "Developer Workflow"
+        DEV[Developer] -->|1. Create Branch| GIT[Git Repository]
+        GIT -->|2. Pull Request| PR[Code Review]
+        PR -->|3. Approval| MERGE[Merge to Main]
+    end
+
+    subgraph "CI/CD Pipeline"
+        MERGE -->|4. Trigger| CI[GitHub Actions]
+        CI -->|Lint| TFLINT[Terraform Lint]
+        CI -->|Validate| ANSIBLE_LINT[Ansible Lint]
+        CI -->|Test| SMOKE[Smoke Tests]
+        SMOKE -->|Pass| DEPLOY_TRIGGER[Deploy Trigger]
+    end
+
+    subgraph "Monitoring & Detection"
+        LATENCY_AGENT[Latency Agent<br/>Synthetic Metrics] -->|HTTP| METRICS_API[Metrics API<br/>JSON Endpoint]
+        METRICS_API -->|Read| AIRFLOW[Airflow Scheduler]
+        AIRFLOW -->|Run| DAG[latency_pipeline DAG]
+        DAG -->|Extract| EXTRACT[Extract Metrics]
+        EXTRACT -->|Compute| PERCENTILES[Calculate p50/p95/p99]
+        PERCENTILES -->|Detect| SLA_CHECK{SLA Breach?<br/>p95 > 200ms}
+        SLA_CHECK -->|Yes| CHANGE_REQ[Generate change_request.json]
+        SLA_CHECK -->|No| END1[Continue Monitoring]
+        CHANGE_REQ -->|Write| ARTIFACTS[artifacts/ directory]
+    end
+
+    subgraph "Deployment Orchestration"
+        DEPLOY_TRIGGER -->|Execute| ANSIBLE_DEPLOY[Ansible deploy.yml]
+        ANSIBLE_DEPLOY -->|1. Read| ARTIFACTS
+        ANSIBLE_DEPLOY -->|2. Run| TF_APPLY[Terraform Apply]
+
+        subgraph "Terraform Modules"
+            TF_APPLY --> NETWORK_MOD[Network Module<br/>VPC/Subnets/Routes]
+            TF_APPLY --> IAM_MOD[IAM Module<br/>Service Roles]
+            TF_APPLY --> MONITOR_MOD[Monitoring Module<br/>CloudWatch]
+        end
+
+        TF_APPLY -->|3. Output| TF_OUT[terraform-outputs.json]
+        TF_OUT -->|4. Render| JINJA[Jinja2 Templates]
+
+        subgraph "Cisco IOS Templates"
+            JINJA --> BASELINE[ios-edge-baseline.j2<br/>NTP/SNMP/Logging]
+            JINJA --> QOS[ios-qos-policy.j2<br/>Traffic Prioritization]
+            JINJA --> ROUTING[ios-route-policy.j2<br/>Route-maps/ACLs]
+        end
+
+        BASELINE --> RENDERED[network/cisco_ios/rendered/]
+        QOS --> RENDERED
+        ROUTING --> RENDERED
+
+        RENDERED -->|5. Validate| VALIDATE[Validation Tasks<br/>Syntax/Compliance]
+        VALIDATE -->|6. Deploy| MOCK_DEPLOY{Deploy Mode}
+        MOCK_DEPLOY -->|Mock| SIMULATE[Simulate Deploy<br/>Print Changes]
+        MOCK_DEPLOY -->|Real| CISCO_DEPLOY[Push to Cisco IOS<br/>ansible.netcommon]
+        SIMULATE --> REPORT[Generate deploy_report.json]
+        CISCO_DEPLOY --> REPORT
+    end
+
+    subgraph "Rollback Procedure"
+        INCIDENT[Incident Detected] -->|Trigger| ROLLBACK_PLAY[Ansible rollback.yml]
+        ROLLBACK_PLAY -->|1. Git| GIT_REVERT[Checkout last-known-good]
+        ROLLBACK_PLAY -->|2. Restore| BACKUP_CONFIG[Restore from .backup/]
+        ROLLBACK_PLAY -->|3. Apply| MOCK_DEPLOY
+        BACKUP_CONFIG --> VALIDATION_CHECK[Run Validation]
+        VALIDATION_CHECK -->|Success| INCIDENT_RESOLVED[Incident Resolved]
+        VALIDATION_CHECK -->|Failure| ESCALATE[Escalate to On-call]
+    end
+
+    subgraph "Observability"
+        CISCO_DEPLOY -.->|Metrics| PROM[Prometheus<br/>Future]
+        SIMULATE -.->|Metrics| PROM
+        PROM -.->|Visualize| GRAFANA[Grafana<br/>Future]
+        REPORT -->|Store| AUDIT_LOG[Audit Log<br/>Git History]
+    end
+
+    subgraph "Service Catalog"
+        CATALOG[Service Catalog] -->|Template| NET_SEG[Network Segment<br/>Provisioning]
+        CATALOG -->|Template| PROBE[Latency Probes<br/>Deployment]
+        CATALOG -->|Template| QOS_ROLL[QoS Policy<br/>Rollout]
+        NET_SEG -->|Input| ANSIBLE_DEPLOY
+        PROBE -->|Input| ANSIBLE_DEPLOY
+        QOS_ROLL -->|Input| ANSIBLE_DEPLOY
+    end
+
+    style SLA_CHECK fill:#ff6b6b
+    style VALIDATE fill:#51cf66
+    style ROLLBACK_PLAY fill:#ffd43b
+    style AUDIT_LOG fill:#748ffc
+    style CHANGE_REQ fill:#ff6b6b

@@ -1,0 +1,131 @@
+!
+! Cisco IOS Edge Router Baseline Configuration
+! Device: {{ item.name }}
+! Generated: {{ ansible_date_time.iso8601 }}
+! Environment: {{ environment }}
+! Managed by: Ansible Automation
+!
+version 15.7
+service timestamps debug datetime msec
+service timestamps log datetime msec
+service password-encryption
+service compress-config
+!
+hostname {{ item.name }}
+!
+boot-start-marker
+boot-end-marker
+!
+! Security: Disable unused services
+no service pad
+no ip source-route
+no ip http server
+no ip http secure-server
+!
+! Enable secret (REPLACE WITH VAULT)
+enable secret 5 REPLACE_ME_ENABLE_SECRET
+!
+! AAA Configuration
+aaa new-model
+aaa authentication login default local
+aaa authorization exec default local
+!
+! Username configuration (REPLACE WITH RADIUS/TACACS)
+username admin privilege 15 secret REPLACE_ME_ADMIN_PASSWORD
+!
+! IP Domain and SSH Configuration
+ip domain-name {{ project_name }}.local
+ip ssh version 2
+ip ssh time-out 60
+ip ssh authentication-retries 3
+!
+! Crypto key (generate with: crypto key generate rsa modulus 2048)
+! crypto key generate rsa general-keys modulus 2048
+!
+! NTP Configuration
+{% for ntp_server in ntp_servers %}
+ntp server {{ ntp_server }}
+{% endfor %}
+ntp authenticate
+ntp trusted-key 1
+ntp authentication-key 1 md5 REPLACE_ME_NTP_KEY
+!
+! SNMP Configuration
+snmp-server community {{ snmp_community }} RO
+snmp-server location {{ snmp_location }}
+snmp-server contact {{ snmp_contact }}
+snmp-server enable traps snmp linkdown linkup
+snmp-server enable traps config
+!
+! Logging Configuration
+{% for syslog_server in syslog_servers %}
+logging host {{ syslog_server }}
+{% endfor %}
+logging trap informational
+logging source-interface Loopback0
+logging buffered 51200 warnings
+!
+! Interface Configuration
+interface Loopback0
+ description Management Loopback
+ ip address {{ item.ip }} 255.255.255.255
+ no shutdown
+!
+{% for interface in item.interfaces %}
+interface {{ interface.name }}
+ description {{ interface.description }}
+ ip address {{ interface.ip }} {{ interface.mask }}
+ no ip redirects
+ no ip unreachables
+ no ip proxy-arp
+ ip mtu 1500
+ duplex auto
+ speed auto
+ no shutdown
+!
+{% endfor %}
+!
+! Control Plane Policing
+control-plane
+ service-policy input CONTROL-PLANE-POLICY
+!
+! Banner
+banner motd ^
+===============================================
+AUTHORIZED ACCESS ONLY
+This system is for authorized use only.
+All activity is logged and monitored.
+Unauthorized access is prohibited.
+Device: {{ item.name }}
+===============================================
+^
+!
+! Line Configuration
+line con 0
+ login authentication default
+ exec-timeout 10 0
+ logging synchronous
+ transport output none
+!
+line vty 0 4
+ login authentication default
+ exec-timeout 10 0
+ logging synchronous
+ transport input ssh
+ transport output ssh
+!
+line vty 5 15
+ login authentication default
+ exec-timeout 10 0
+ logging synchronous
+ transport input ssh
+ transport output ssh
+!
+! Archive configuration
+archive
+ log config
+  logging enable
+  logging size 500
+  notify syslog contenttype plaintext
+!
+end

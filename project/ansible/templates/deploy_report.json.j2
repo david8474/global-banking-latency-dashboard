@@ -1,0 +1,31 @@
+{
+  "deployment_id": "DEPLOY-{{ ansible_date_time.epoch }}",
+  "timestamp": "{{ deployment_time }}",
+  "environment": "{{ environment }}",
+  "project": "{{ project_name }}",
+  "status": "{{ deployment_status }}",
+  "terraform": {
+    "applied": {{ terraform_apply | default(false) | to_json }},
+    "outputs_file": "{{ artifacts_dir }}/terraform-outputs.json"
+  },
+  "network": {
+    "devices_configured": {{ cisco_devices | length }},
+    "templates_rendered": [
+      "ios-edge-baseline.j2",
+      "ios-qos-policy.j2",
+      "ios-route-policy.j2"
+    ],
+    "rendered_dir": "{{ network_rendered_dir }}"
+  },
+  "validation": {
+    "enabled": {{ validation_enabled | default(true) | to_json }},
+    "checks": [
+      "syntax_validation",
+      "compliance_check",
+      "best_practices"
+    ]
+  },
+  "change_request": {{ change_request | default({}) | to_json }},
+  "deployed_by": "ansible-automation",
+  "mode": "{{ deploy_mode }}"
+}

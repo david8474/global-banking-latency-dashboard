@@ -1,0 +1,107 @@
+!
+! Example Baseline Configuration Output
+! This is what gets rendered from the template
+!
+! Device: EDGE_ROUTER_01
+! Generated: 2026-01-17T10:30:00Z
+! Environment: dev
+! Managed by: Ansible Automation
+!
+version 15.7
+service timestamps debug datetime msec
+service timestamps log datetime msec
+service password-encryption
+service compress-config
+!
+hostname EDGE_ROUTER_01
+!
+boot-start-marker
+boot-end-marker
+!
+no service pad
+no ip source-route
+no ip http server
+no ip http secure-server
+!
+enable secret 5 REPLACE_ME_ENABLE_SECRET
+!
+aaa new-model
+aaa authentication login default local
+aaa authorization exec default local
+!
+username admin privilege 15 secret REPLACE_ME_ADMIN_PASSWORD
+!
+ip domain-name bank-latency-platform.local
+ip ssh version 2
+ip ssh time-out 60
+ip ssh authentication-retries 3
+!
+ntp server 10.100.255.1
+ntp server 10.100.255.2
+ntp authenticate
+ntp trusted-key 1
+ntp authentication-key 1 md5 REPLACE_ME_NTP_KEY
+!
+snmp-server community REPLACE_ME_SNMP_COMMUNITY RO
+snmp-server location BANK_DC_PRIMARY
+snmp-server contact netops@bank.example.com
+snmp-server enable traps snmp linkdown linkup
+snmp-server enable traps config
+!
+logging host 10.100.255.10
+logging host 10.100.255.11
+logging trap informational
+logging source-interface Loopback0
+logging buffered 51200 warnings
+!
+interface Loopback0
+ description Management Loopback
+ ip address 10.100.1.10 255.255.255.255
+ no shutdown
+!
+interface GigabitEthernet0/0/0
+ description WAN_UPLINK_PRIMARY
+ ip address 10.100.1.1 255.255.255.252
+ no ip redirects
+ no ip unreachables
+ no ip proxy-arp
+ ip mtu 1500
+ duplex auto
+ speed auto
+ no shutdown
+!
+interface GigabitEthernet0/0/1
+ description LAN_CORE
+ ip address 10.100.10.1 255.255.255.0
+ no ip redirects
+ no ip unreachables
+ no ip proxy-arp
+ ip mtu 1500
+ duplex auto
+ speed auto
+ no shutdown
+!
+banner motd ^
+===============================================
+AUTHORIZED ACCESS ONLY
+This system is for authorized use only.
+All activity is logged and monitored.
+Unauthorized access is prohibited.
+Device: EDGE_ROUTER_01
+===============================================
+^
+!
+line con 0
+ login authentication default
+ exec-timeout 10 0
+ logging synchronous
+ transport output none
+!
+line vty 0 4
+ login authentication default
+ exec-timeout 10 0
+ logging synchronous
+ transport input ssh
+ transport output ssh
+!
+end

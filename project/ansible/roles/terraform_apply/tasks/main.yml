@@ -1,0 +1,58 @@
+---
+- name: Check Terraform installation
+  command: terraform version
+  register: terraform_version
+  changed_when: false
+
+- name: Display Terraform version
+  debug:
+    msg: "{{ terraform_version.stdout_lines }}"
+
+- name: Terraform init
+  command: terraform init
+  args:
+    chdir: "{{ terraform_dir }}"
+  register: terraform_init
+  changed_when: "'Terraform has been successfully initialized' in terraform_init.stdout"
+
+- name: Terraform validate
+  command: terraform validate
+  args:
+    chdir: "{{ terraform_dir }}"
+  register: terraform_validate
+  changed_when: false
+
+- name: Terraform plan
+  command: terraform plan -out=tfplan
+  args:
+    chdir: "{{ terraform_dir }}"
+  register: terraform_plan
+  changed_when: false
+
+- name: Display plan summary
+  debug:
+    msg: "{{ terraform_plan.stdout_lines[-10:] }}"
+
+- name: Terraform apply
+  command: terraform apply -auto-approve tfplan
+  args:
+    chdir: "{{ terraform_dir }}"
+  register: terraform_apply_result
+  when: not (terraform_plan_only | default(false))
+
+- name: Get Terraform outputs
+  command: terraform output -json
+  args:
+    chdir: "{{ terraform_dir }}"
+  register: terraform_outputs
+  changed_when: false
+
+- name: Save Terraform outputs to artifacts
+  copy:
+    content: "{{ terraform_outputs.stdout }}"
+    dest: "{{ artifacts_dir }}/terraform-outputs.json"
+  when: terraform_outputs.stdout != ""
+
+- name: Display Terraform outputs
+  debug:
+    msg: "Terraform outputs saved to {{ artifacts_dir }}/terraform-outputs.json"
